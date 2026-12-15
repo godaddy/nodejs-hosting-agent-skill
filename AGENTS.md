@@ -15,7 +15,7 @@ A local `.git` folder does **not** by itself mean the customer uses Git deploy (
 3. The app is deployed to a private preview environment (requires GoDaddy auth to view)
 4. Once ready, the customer can publish the app and connect a custom domain
 
-**Zip upload:** zip the project root, exclude irrelevant files (`node_modules`, build caches, and `.git`), and include a lockfile when possible.
+**Zip upload:** zip the project root, exclude irrelevant files (`node_modules`, build caches, and `.git`), and include a lockfile when possible. Paths in the zip must use forward slashes; check the zip with `validate-paas.mjs <upload.zip>` before uploading.
 
 **Git sync:** connect the remote repository, commit the lockfile, do not commit `node_modules` or `.env`.
 

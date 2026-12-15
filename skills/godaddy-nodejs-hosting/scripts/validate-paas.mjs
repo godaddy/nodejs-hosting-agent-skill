@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Node.js Hosting deploy contract validator.
- * Usage: node validate-paas.mjs <project-dir> [--strict]
+ * Usage: node validate-paas.mjs <project-dir | upload.zip> [--strict]
  * Exit: 0 pass, 1 errors, 2 warnings only
  */
 
@@ -443,6 +443,56 @@ function validateProject(projectRoot) {
   checkUploadHygiene(projectRoot);
 }
 
+const ZIP_EOCD = 0x06054b50;
+const ZIP_CENTRAL = 0x02014b50;
+
+/** Entry names from a zip's central directory. Throws on archives it cannot read. */
+export function listZipEntries(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) {
+    if (buf.readUInt32LE(i) === ZIP_EOCD) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error('not a zip archive');
+  const count = buf.readUInt16LE(eocd + 10);
+  let at = buf.readUInt32LE(eocd + 16);
+  if (count === 0xffff || at === 0xffffffff) throw new Error('ZIP64 archives are not supported');
+  const names = [];
+  for (let n = 0; n < count; n++) {
+    if (at + 46 > buf.length || buf.readUInt32LE(at) !== ZIP_CENTRAL) {
+      throw new Error('corrupt zip central directory');
+    }
+    const nameLen = buf.readUInt16LE(at + 28);
+    names.push(buf.toString('utf8', at + 46, at + 46 + nameLen));
+    at += 46 + nameLen + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+  }
+  return names;
+}
+
+function validateZip(zipPath) {
+  if (zipPath.includes('\0')) {
+    err('E011', 'Cannot read zip: invalid path');
+    return;
+  }
+  let names;
+  try {
+    names = listZipEntries(readFileSync(zipPath));
+  } catch (e) {
+    err('E011', `Cannot read zip: ${e.message}`);
+    return;
+  }
+  const backslashed = names.filter((n) => n.includes('\\'));
+  if (backslashed.length > 0) {
+    err(
+      'E012',
+      `${backslashed.length} zip entr${backslashed.length === 1 ? 'y uses' : 'ies use'} backslash (\\) path separators, e.g. ${backslashed[0]}. ` +
+        'Re-create the zip with a tool that writes forward slashes',
+    );
+  }
+}
+
 /** Canonical absolute project root from CLI path (file URL, not path.resolve). */
 export function canonicalProjectDir(input) {
   if (typeof input !== 'string' || input.length === 0 || input.includes('\0')) {
@@ -499,12 +549,15 @@ export function runValidation(args) {
     return validationResult(1);
   }
 
-  const projectRoot = canonicalProjectDir(paths[0]);
-  if (!projectRoot) {
-    return validationResult(1);
+  if (paths[0].toLowerCase().endsWith('.zip')) {
+    validateZip(paths[0]);
+  } else {
+    const projectRoot = canonicalProjectDir(paths[0]);
+    if (!projectRoot) {
+      return validationResult(1);
+    }
+    validateProject(projectRoot);
   }
-
-  validateProject(projectRoot);
 
   if (errors.length > 0) return validationResult(1);
   if (warnings.length > 0 && strict) return validationResult(1);
@@ -523,17 +576,18 @@ if (isCliEntry) {
   const paths = args.filter((a) => !a.startsWith('--'));
 
   if (paths.length === 0) {
-    console.error('Usage: node validate-paas.mjs <project-dir> [--strict]');
+    console.error('Usage: node validate-paas.mjs <project-dir | upload.zip> [--strict]');
     process.exit(1);
   }
 
-  const projectRoot = canonicalProjectDir(paths[0]);
-  if (!projectRoot) {
+  const isZip = paths[0].toLowerCase().endsWith('.zip');
+  const target = isZip ? paths[0] : canonicalProjectDir(paths[0]);
+  if (!target) {
     console.error(`Directory not found or not a directory: ${paths[0]}`);
     process.exit(1);
   }
 
-  console.log(`Validating: ${projectRoot}`);
+  console.log(`Validating: ${target}`);
   const { exitCode } = runValidation(args);
   printResults();
 
