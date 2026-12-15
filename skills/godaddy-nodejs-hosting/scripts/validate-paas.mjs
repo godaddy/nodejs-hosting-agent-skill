@@ -446,11 +446,21 @@ function validateProject(projectRoot) {
 const ZIP_EOCD = 0x06054b50;
 const ZIP_CENTRAL = 0x02014b50;
 
+// A real footer ends the file after its comment, and its directory sits just before it.
+function isZipFooter(buf, i) {
+  if (buf.readUInt32LE(i) !== ZIP_EOCD) return false;
+  if (i + 22 + buf.readUInt16LE(i + 20) !== buf.length) return false;
+  const size = buf.readUInt32LE(i + 12);
+  const offset = buf.readUInt32LE(i + 16);
+  if (size === 0xffffffff || offset === 0xffffffff) return true;
+  return offset + size <= i;
+}
+
 /** Entry names from a zip's central directory. Throws on archives it cannot read. */
 export function listZipEntries(buf) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) {
-    if (buf.readUInt32LE(i) === ZIP_EOCD) {
+    if (isZipFooter(buf, i)) {
       eocd = i;
       break;
     }
@@ -490,6 +500,16 @@ function validateZip(zipPath) {
       `${backslashed.length} zip entr${backslashed.length === 1 ? 'y uses' : 'ies use'} backslash (\\) path separators, e.g. ${backslashed[0]}. ` +
         'Re-create the zip with a tool that writes forward slashes',
     );
+  }
+}
+
+/** A `.zip` path that is not a directory; a project folder named `app.zip` is still a project. */
+function isZipInput(input) {
+  if (!input.toLowerCase().endsWith('.zip')) return false;
+  try {
+    return !statSync(input).isDirectory();
+  } catch {
+    return true;
   }
 }
 
@@ -549,7 +569,7 @@ export function runValidation(args) {
     return validationResult(1);
   }
 
-  if (paths[0].toLowerCase().endsWith('.zip')) {
+  if (isZipInput(paths[0])) {
     validateZip(paths[0]);
   } else {
     const projectRoot = canonicalProjectDir(paths[0]);
@@ -580,7 +600,7 @@ if (isCliEntry) {
     process.exit(1);
   }
 
-  const isZip = paths[0].toLowerCase().endsWith('.zip');
+  const isZip = isZipInput(paths[0]);
   const target = isZip ? paths[0] : canonicalProjectDir(paths[0]);
   if (!target) {
     console.error(`Directory not found or not a directory: ${paths[0]}`);

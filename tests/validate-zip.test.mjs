@@ -1,4 +1,6 @@
-import { mkdtempSync, writeFileSync } from 'fs';
+import { cpSync, mkdtempSync, writeFileSync } from 'fs';
+import { spawnSync } from 'child_process';
+import { fileURLToPath } from 'url';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { deflateRawSync } from 'zlib';
@@ -10,7 +12,7 @@ import {
 } from '../skills/godaddy-nodejs-hosting/scripts/validate-paas.mjs';
 
 // Minimal zip writer: deflated entries, a DOS "made by" host like PowerShell 5.1's Compress-Archive.
-function zipBytes(entries) {
+function zipBytes(entries, comment = Buffer.alloc(0)) {
   const locals = [];
   const centrals = [];
   let offset = 0;
@@ -44,7 +46,8 @@ function zipBytes(entries) {
   end.writeUInt16LE(entries.length, 10);
   end.writeUInt32LE(dir.length, 12);
   end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, dir, end]);
+  end.writeUInt16LE(comment.length, 20);
+  return Buffer.concat([...locals, dir, end, comment]);
 }
 
 function writeZip(entries) {
@@ -52,6 +55,10 @@ function writeZip(entries) {
   writeFileSync(path, zipBytes(entries));
   return path;
 }
+
+const VALIDATOR = fileURLToPath(
+  new URL('../skills/godaddy-nodejs-hosting/scripts/validate-paas.mjs', import.meta.url),
+);
 
 const PKG = '{"name":"app","version":"1.0.0","main":"server.js","scripts":{"start":"node server.js"}}';
 
@@ -120,4 +127,30 @@ test('a missing zip path fails with E011', () => {
   const { exitCode, errors } = runValidation([join(tmpdir(), 'does-not-exist-validate.zip')]);
   assert.equal(exitCode, 1);
   assert.equal(errors[0].id, 'E011');
+});
+
+test('a zip whose comment contains the footer signature still passes', () => {
+  // A decoy footer in the comment that would point at garbage if it were trusted.
+  const decoy = Buffer.alloc(22);
+  decoy.writeUInt32LE(0x06054b50, 0);
+  decoy.writeUInt16LE(1, 8);
+  decoy.writeUInt16LE(1, 10);
+  decoy.writeUInt32LE(46, 12);
+  decoy.writeUInt32LE(0, 16);
+  const comment = Buffer.concat([Buffer.from('built by tool '), decoy, Buffer.from(' end')]);
+  const path = join(mkdtempSync(join(tmpdir(), 'validate-zip-')), 'upload.zip');
+  writeFileSync(path, zipBytes([['package.json', PKG], ['public/index.html', 'hi']], comment));
+  const { exitCode, errors } = runValidation([path]);
+  assert.deepEqual(errors, []);
+  assert.equal(exitCode, 0);
+});
+
+test('a project directory named app.zip is validated as a project', () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'validate-zip-')), 'app.zip');
+  cpSync(fileURLToPath(new URL('fixtures/express/', import.meta.url)), dir, { recursive: true });
+  const { errors } = runValidation([dir]);
+  assert.deepEqual(errors, []);
+  const cli = spawnSync(process.execPath, [VALIDATOR, dir], { encoding: 'utf8' });
+  assert.ok(cli.status === 0 || cli.status === 2, `exit ${cli.status}: ${cli.stderr}`);
+  assert.doesNotMatch(cli.stderr, /E011/);
 });
