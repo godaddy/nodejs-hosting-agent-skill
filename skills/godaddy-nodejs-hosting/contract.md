@@ -68,5 +68,5 @@ These must not appear only in `devDependencies` if required at runtime:
 | W004 | `node_modules` present (exclude from deployment) |
 | E009 | Database use without `mysql2` in `dependencies` |
 | E010 | Missing `process.env` reference for a required `DB_*` variable |
-| E011 | Zip could not be read |
+| E011 | Zip could not be read (includes ZIP64 archives, which the validator does not read) |
 | E012 | Zip entries use backslash (`\`) path separators |

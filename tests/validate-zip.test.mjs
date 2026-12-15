@@ -1,6 +1,6 @@
 import { cpSync, mkdtempSync, writeFileSync } from 'fs';
 import { spawnSync } from 'child_process';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { deflateRawSync } from 'zlib';
@@ -148,9 +148,10 @@ test('a zip whose comment contains the footer signature still passes', () => {
 test('a project directory named app.zip is validated as a project', () => {
   const dir = join(mkdtempSync(join(tmpdir(), 'validate-zip-')), 'app.zip');
   cpSync(fileURLToPath(new URL('fixtures/express/', import.meta.url)), dir, { recursive: true });
-  const { errors } = runValidation([dir]);
-  assert.deepEqual(errors, []);
-  const cli = spawnSync(process.execPath, [VALIDATOR, dir], { encoding: 'utf8' });
-  assert.ok(cli.status === 0 || cli.status === 2, `exit ${cli.status}: ${cli.stderr}`);
-  assert.doesNotMatch(cli.stderr, /E011/);
+  for (const input of [dir, pathToFileURL(dir).href]) {
+    assert.deepEqual(runValidation([input]).errors, [], input);
+    const cli = spawnSync(process.execPath, [VALIDATOR, input], { encoding: 'utf8' });
+    assert.ok(cli.status === 0 || cli.status === 2, `${input} exit ${cli.status}: ${cli.stderr}`);
+    assert.doesNotMatch(cli.stderr, /E011/);
+  }
 });

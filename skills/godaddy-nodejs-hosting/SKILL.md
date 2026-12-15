@@ -143,7 +143,7 @@ Symptom detail: [troubleshooting.md](troubleshooting.md).
 | W004 | Exclude `node_modules` from deployment (zip or Git) |
 | E009 | Add `mysql2` to `dependencies` |
 | E010 | Read each `DB_*` from `process.env` (see [managed-mysql](examples.md#managed-mysql)) |
-| E011 | Re-create the zip; the file is not a readable zip |
+| E011 | Re-create the zip; the file is not a readable zip. ZIP64 archives (over 65,535 entries or 4 GB) also report E011 because the validator does not read them, so check their paths another way |
 | E012 | Re-create the zip with a tool that writes `/` separators. The upload otherwise unpacks every file into the root, named like `public\index.html` |
 | C14 | Create `.npmrc` with `registry=https://registry.npmjs.org/`. If the lockfile has non-public URLs, delete it and reinstall |
 

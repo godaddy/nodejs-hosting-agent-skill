@@ -503,14 +503,9 @@ function validateZip(zipPath) {
   }
 }
 
-/** A `.zip` path that is not a directory; a project folder named `app.zip` is still a project. */
+/** A `.zip` input that is not a project directory, so `app.zip/` folders and their `file://` URLs stay projects. */
 function isZipInput(input) {
-  if (!input.toLowerCase().endsWith('.zip')) return false;
-  try {
-    return !statSync(input).isDirectory();
-  } catch {
-    return true;
-  }
+  return input.toLowerCase().endsWith('.zip') && !canonicalProjectDir(input);
 }
 
 /** Canonical absolute project root from CLI path (file URL, not path.resolve). */
