@@ -22,6 +22,7 @@ Supports **npm**, **pnpm**, and **yarn**.
 4. Validate before upload (optional; requires Node.js):
    ```bash
    npm run validate -- /path/to/your-app
+   npm run validate -- /path/to/upload.zip   # checks the zip's paths before upload
    ```
 
 The skill includes workflows for new apps and existing repos, framework recipes, and a deploy contract enforced by `validate-paas.mjs`.

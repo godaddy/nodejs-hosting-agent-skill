@@ -12,6 +12,7 @@ Map symptoms to [contract.md](contract.md) rules and validator IDs.
 | Next/Nuxt/Remix blank or old UI | C3 | E005 | Use framework `build`; run install → build → start locally |
 | `next start` fails / "Could not find a production build" / app has `output: 'export'` | C4 | E002, E003 | Static export: switch `start` to Express serving the export dir from `distDir` in `next.config.*` (default `out/`); keep `next build` ([examples.md#nextjs-static-export](examples.md#nextjs-static-export)) |
 | Upload too large | C10 | W004 | Remove `node_modules`, caches from zip |
+| Zip upload succeeds but the app can't find its files; file browser shows names like `public\index.html` | C10 | E012 | The zip used backslash paths. Re-create it with a tool that writes `/` and upload again |
 | Secrets leaked | C8 | W001 | Remove `.env` from upload; use hosting UI for env vars |
 | Monorepo upload fails | C1 | — | Upload single package folder only |
 | External API unreachable | C11 | — | Use HTTP/HTTPS (80/443) only |

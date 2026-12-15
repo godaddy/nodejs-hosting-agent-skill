@@ -121,6 +121,7 @@ Copy and track progress:
 
 ```bash
 node scripts/validate-paas.mjs /path/to/project
+node scripts/validate-paas.mjs /path/to/upload.zip   # the zip itself, before uploading
 ```
 
 Run from this skill directory (e.g. after `npx skills add` or symlink to `~/.cursor/skills/godaddy-nodejs-hosting`). From a clone of [nodejs-hosting-agent-skill](https://github.com/godaddy/nodejs-hosting-agent-skill): `npm run validate -- /path/to/project`.
@@ -142,6 +143,8 @@ Symptom detail: [troubleshooting.md](troubleshooting.md).
 | W004 | Exclude `node_modules` from deployment (zip or Git) |
 | E009 | Add `mysql2` to `dependencies` |
 | E010 | Read each `DB_*` from `process.env` (see [managed-mysql](examples.md#managed-mysql)) |
+| E011 | Re-create the zip; the file is not a readable zip. ZIP64 archives (over 65,535 entries or 4 GB) also report E011 because the validator does not read them, so check their paths another way |
+| E012 | Re-create the zip with a tool that writes `/` separators. The upload otherwise unpacks every file into the root, named like `public\index.html` |
 | C14 | Create `.npmrc` with `registry=https://registry.npmjs.org/`. If the lockfile has non-public URLs, delete it and reinstall |
 
 **Special cases**
@@ -206,6 +209,7 @@ For Lovable/Bolt static hosting, use the [vite-react-vue-spa](examples.md#vite-r
 - [ ] Production deps in `dependencies`; do not deploy `node_modules` (exclude from zip or Git)
 - [ ] `process.env.PORT` for listening; secrets via `process.env`
 - [ ] Deployment artifact under 100 MB (zip upload)
+- [ ] Zip upload: `validate-paas.mjs <upload.zip>` exits `0` (no backslash paths)
 - [ ] Runs locally: install → build → start
 - [ ] `.npmrc` at project root with `registry=https://registry.npmjs.org/`. Lockfile URLs must be public npm (regenerate lockfile if not)
 - [ ] Lockfile present (committed or included in upload); validator exit 0; no `.env`
