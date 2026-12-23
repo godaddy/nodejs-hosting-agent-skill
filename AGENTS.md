@@ -189,6 +189,16 @@ The platform provides managed **MySQL**. Credentials are injected as environment
 
 Read these from `process.env`. Use the **`mysql2`** package and **parameterized queries** — never interpolate user input into SQL strings.
 
+#### Connecting over TLS
+
+TLS to the database is optional: the app turns it on in its database client. Connect with `ssl: { rejectUnauthorized: true }`. This checks the certificate chain against Node's built-in CA store, so no CA file is needed. Without an `ssl` option the connection is unencrypted and not reliable: it can fail to sign in with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`.
+
+- Do not turn on hostname checks (`verifyIdentity`). `DB_HOST` is an IP address and the platform offers no database hostname, so they fail (for example with `HANDSHAKE_SSL_ERROR`). Do not add a `ca` file.
+- If a certificate-chain error remains after that, fall back to `ssl: { rejectUnauthorized: false }`. It encrypts the connection but skips the certificate check.
+- Do not set `allowPublicKeyRetrieval: true`.
+- Use `mysql2`, not the legacy `mysql` package. `mysql` fails with `ER_NOT_SUPPORTED_AUTH_MODE`, and so do ORMs that wrap it (older Sequelize or TypeORM setups).
+- Prisma `P1011` ("IP address mismatch"): Prisma checks the database hostname, and the platform offers none. With Prisma's native MySQL connector, do not remove `sslaccept` from the URL if it is the only TLS option there (the others are `sslcert`, `sslidentity` and `sslpassword`): Prisma then connects without TLS. With a Prisma driver adapter, TLS comes from the underlying driver's own `ssl` option, not from these URL parameters. No supported Prisma TLS setting has been verified, so do not invent one. Tell the user to contact support.
+
 External databases on arbitrary hosts/ports are not reachable unless exposed over HTTPS (e.g. some serverless providers). Otherwise migrate to platform MySQL or an HTTPS-accessible service.
 
 #### One database across preview and publish
@@ -204,7 +214,7 @@ The platform runs install, build, then start and nothing else, so **startup is t
 - **Re-runnability.** `CREATE TABLE IF NOT EXISTS` is idempotent, so it survives restarts and two instances booting at once. A column addition is not: MySQL has no `IF NOT EXISTS` inside `ALTER TABLE`, so a bare `ADD COLUMN` fails on the next boot. Use a migration library like Knex, whose ledger table plus a lock (MySQL `GET_LOCK`) covers both, or check `information_schema.COLUMNS` first.
 - **Fail loudly.** If a schema step fails, log it and exit rather than serve against a half-applied schema. A failed preview start leaves the published app running. A failed publish start takes the site down until the previous version is restored; on first publish, the placeholder page appears. Restoring the previous version does not roll back schema changes.
 
-**Local development:** you can run MySQL locally and point the `DB_*` variables at it, which keeps test data out of the shared database. Nothing in the code changes.
+**Local development:** you can run MySQL locally and point the `DB_*` variables at it, which keeps test data out of the shared database. The TLS settings above are for the managed database. A MySQL you run yourself often uses a self-signed certificate, which fails `rejectUnauthorized: true`. When you point `DB_*` at your own MySQL, leave `ssl` out or trust that certificate.
 
 ### 10. Email (if the app sends mail)
 
