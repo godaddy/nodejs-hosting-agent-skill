@@ -62,6 +62,8 @@ The platform supports **Git repository sync** and **zip upload** in the Node.js 
 
 Optional platform MySQL injects `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`. The app must read each from `process.env` (not hard-coded). Use **`mysql2`** in `dependencies` and parameterized queries.
 
+Connect with `ssl: { rejectUnauthorized: true }`. Do not enable hostname checks (`verifyIdentity`) or use the legacy `mysql` package, and, with Prisma's native MySQL connector, keep `sslaccept` when it is the only TLS option in the URL. Error fixes: [troubleshooting.md](troubleshooting.md).
+
 **Preview and publish share one database**, and the `DB_*` values are set by the platform in both. Writes from preview are writes to the published app's data. Any change to the shared database affects both environments immediately, wherever it is made. Keep schema changes additive while the app is live (new columns nullable or defaulted, renames and drops saved for the publish that ships the code expecting them). Anything that writes rows at startup, sample or admin data included, lands in live data on every restart, so weigh it against that. Surface the shared database to the user when it bears on what they are building, such as when they add a database or change the schema ([AGENTS.md](../../AGENTS.md) section 9).
 
 The platform runs install, build, then start and nothing else, so startup is the only hook the app gets, and any schema tooling works there.

@@ -349,8 +349,12 @@ module.exports = mysql.createPool({
   database: process.env.DB_NAME,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
+  // Encrypts the connection and checks the certificate chain against Node's CA store. No CA file needed.
+  ssl: { rejectUnauthorized: true },
 });
 ```
+
+**TLS:** keep the `ssl` option. Without it the connection is unencrypted and not reliable: it can fail with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`. Do not add `verifyIdentity` or a `ca` file: `DB_HOST` is an IP address and the platform offers no database hostname. If a certificate-chain error remains after that, use `ssl: { rejectUnauthorized: false }`, which encrypts but skips the certificate check. Prisma and the other TLS error fixes: [troubleshooting.md](troubleshooting.md).
 
 Use **parameterized** queries (`pool.query('SELECT * FROM users WHERE id = ?', [id])`). Do not interpolate user input into SQL strings.
 

@@ -16,6 +16,10 @@ Map symptoms to [contract.md](contract.md) rules and validator IDs.
 | Monorepo upload fails | C1 | — | Upload single package folder only |
 | External API unreachable | C11 | — | Use HTTP/HTTPS (80/443) only |
 | Database connection fails | C12 | E009, E010 | Use platform MySQL: all five `DB_*` from `process.env`, `mysql2` in `dependencies`; not remote :3306 |
+| `HANDSHAKE_SSL_ERROR`, `TLS_NEGOTIATION_FAILED`, "certificate hostname did not verify" | C12 | — | Remove `verifyIdentity` and any `ca` file. Use `ssl: { rejectUnauthorized: true }`; if a certificate-chain error remains, `rejectUnauthorized: false` (skips the certificate check; does not fix a protocol negotiation failure) |
+| Prisma `P1011` (IP address mismatch) | C12 | — | With Prisma's native MySQL connector, do not remove `sslaccept` if it is the only TLS option in the URL (Prisma then connects without TLS). A Prisma driver adapter takes TLS from the driver's own `ssl` option instead. Do not invent a URL parameter. Tell the user to contact support |
+| `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` | C12 | — | The connection has no `ssl` option: add `ssl: { rejectUnauthorized: true }`. Do not set `allowPublicKeyRetrieval` |
+| `ER_NOT_SUPPORTED_AUTH_MODE` | C12 | — | Replace the `mysql` package with `mysql2` |
 | npm E401 / auth error during install | C14 | — | Add `.npmrc` with `registry=https://registry.npmjs.org/` to project root. If the lockfile contains non-public URLs, delete it and reinstall |
 
 ## GoDaddy CLI
